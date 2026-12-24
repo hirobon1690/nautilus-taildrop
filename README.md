@@ -13,7 +13,7 @@ sudo tailscale set --operator=$USER
 ## Install
 
 ```
-install -Dm755 "Send via Taildrop" -t ~/.local/share/nautilus/scripts/
+install -Dm755 send_via_taildrop.sh ~/.local/share/nautilus/scripts/"Send via Taildrop"
 ```
 
 ## Usage
