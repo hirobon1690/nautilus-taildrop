@@ -1,0 +1,39 @@
+#!/bin/bash
+# Nautilus script: send the selected files via Taildrop
+
+title="Taildrop"
+
+fail() {
+    zenity --error --no-markup --title="$title" --text="$1"
+    exit 1
+}
+
+mapfile -t files < <(printf '%s' "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS")
+((${#files[@]})) || fail "No files selected."
+for f in "${files[@]}"; do
+    [[ -f $f ]] || fail "Only files can be sent: ${f##*/}"
+done
+
+targets=$(tailscale file cp --targets 2>&1) || fail "$targets"
+
+# Each line is "IP<TAB>name<TAB>status"; offer online devices only
+rows=()
+declare -A names
+while IFS=$'\t' read -r ip name status; do
+    [[ -z $name || $status == *offline* ]] && continue
+    rows+=("$ip" "$name")
+    names[$ip]=$name
+done <<< "$targets"
+((${#rows[@]})) || fail "No devices are online."
+
+ip=$(zenity --list --title="$title" --text="Send ${#files[@]} file(s) to:" \
+    --column=IP --column=Device --hide-column=1 --print-column=1 \
+    --width=320 --height=320 "${rows[@]}") || exit 0
+[[ -n $ip ]] || exit 0
+
+notify-send -a "$title" "$title" "Sending to ${names[$ip]}..."
+if out=$(tailscale file cp "${files[@]}" "$ip:" 2>&1); then
+    notify-send -a "$title" "$title" "Sent to ${names[$ip]}"
+else
+    fail "${out:-Failed to send.}"
+fi
